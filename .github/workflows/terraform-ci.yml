@@ -151,7 +151,6 @@ jobs:
       - security-checkov
     permissions:
       contents: read
-      id-token: write
 
     steps:
       - name: Checkout repository
@@ -160,46 +159,37 @@ jobs:
       - name: Check AWS Credentials Secrets
         id: check_aws
         env:
-          AWS_ROLE_ARN: ${{ secrets.AWS_ROLE_ARN }}
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
         run: |
-          if [ -n "$AWS_ROLE_ARN" ]; then
-            echo "auth_mode=oidc" >> "$GITHUB_OUTPUT"
-          elif [ -n "$AWS_ACCESS_KEY_ID" ] && [ -n "$AWS_SECRET_ACCESS_KEY" ]; then
-            echo "auth_mode=keys" >> "$GITHUB_OUTPUT"
+          if [ -n "$AWS_ACCESS_KEY_ID" ] && [ -n "$AWS_SECRET_ACCESS_KEY" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
           else
-            echo "auth_mode=none" >> "$GITHUB_OUTPUT"
-            echo "No se detectaron secrets de AWS (AWS_ROLE_ARN o AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY); se omite terraform plan."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "No se detectaron AWS_ACCESS_KEY_ID y AWS_SECRET_ACCESS_KEY; se omite terraform plan."
           fi
 
-      - name: Configure AWS Credentials (OIDC)
-        if: steps.check_aws.outputs.auth_mode == 'oidc'
-        uses: aws-actions/configure-aws-credentials@v4
-        with:
-          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
-          aws-region: ${{ env.AWS_REGION }}
-
-      - name: Configure AWS Credentials (Static Keys)
-        if: steps.check_aws.outputs.auth_mode == 'keys'
+      - name: Configure AWS Credentials
+        if: steps.check_aws.outputs.enabled == 'true'
         uses: aws-actions/configure-aws-credentials@v4
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
           aws-region: ${{ env.AWS_REGION }}
 
       - name: Setup Terraform
-        if: steps.check_aws.outputs.auth_mode != 'none'
+        if: steps.check_aws.outputs.enabled == 'true'
         uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: "1.9.8"
 
       - name: Terraform Init
-        if: steps.check_aws.outputs.auth_mode != 'none'
+        if: steps.check_aws.outputs.enabled == 'true'
         run: terraform init -backend=false -input=false
 
       - name: Terraform Plan (env/dev.tfvars)
-        if: steps.check_aws.outputs.auth_mode != 'none'
+        if: steps.check_aws.outputs.enabled == 'true'
         id: plan
         run: |
           terraform plan \
