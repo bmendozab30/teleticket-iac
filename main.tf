@@ -1,257 +1,87 @@
-# ---------------------------------------------------------------
-# COLAS SQS (CN2, CE2, CE8, CE10)
-# ---------------------------------------------------------------
-
-# --- Cola de ordenes (FIFO) + cola de fallidos ---
-resource "aws_sqs_queue" "ordenes_dlq" {
-  name       = "${var.proyecto}-ordenes-dlq.fifo"
-  fifo_queue = true
+locals {
+  name_prefix = "${var.project_name}-${var.environment}"
 }
 
-resource "aws_sqs_queue" "ordenes" {
-  name       = "${var.proyecto}-ordenes.fifo"
-  fifo_queue = true
+# =============================================================================
+# FASE 2 — Red (modules/network) y Seguridad / Observabilidad (modules/security_obs)
+# =============================================================================
 
-  # Debe ser al menos 6 veces el timeout de Lambda Pago (60 s)
-  visibility_timeout_seconds = 360
+# module "network" {
+#   source = "./modules/network"
+#
+#   name_prefix               = local.name_prefix
+#   vpc_cidr                  = var.vpc_cidr
+#   availability_zones        = var.availability_zones
+#   public_subnet_cidrs       = var.public_subnet_cidrs
+#   private_app_subnet_cidrs  = var.private_app_subnet_cidrs
+#   private_data_subnet_cidrs = var.private_data_subnet_cidrs
+#   single_nat_gateway        = var.single_nat_gateway
+#   endpoints_sg_id           = module.security_obs.endpoints_sg_id
+#   flow_logs_kms_key_arn     = module.security_obs.kms_key_arn
+#   log_retention_days        = var.log_retention_days
+# }
 
-  redrive_policy = jsonencode({
-    deadLetterTargetArn = aws_sqs_queue.ordenes_dlq.arn
-    maxReceiveCount     = 5
-  })
-}
+# module "security_obs" {
+#   source = "./modules/security_obs"
+#
+#   name_prefix                 = local.name_prefix
+#   vpc_id                      = module.network.vpc_id
+#   vpc_cidr                    = var.vpc_cidr
+#   kms_deletion_window_in_days = var.kms_deletion_window_in_days
+#   log_retention_days          = var.log_retention_days
+#   payment_gateway_name        = var.payment_gateway_name
+# }
 
-# --- Cola de correo + cola de fallidos (CE10: 5 reintentos cada 5 min) ---
-resource "aws_sqs_queue" "correo_dlq" {
-  name = "${var.proyecto}-correo-dlq"
-}
+# =============================================================================
+# FASE 3 — Capa Edge (modules/edge) y Computo Serverless (modules/compute)
+# =============================================================================
 
-resource "aws_sqs_queue" "correo" {
-  name = "${var.proyecto}-correo"
+# module "edge" {
+#   source = "./modules/edge"
+#
+#   name_prefix                = local.name_prefix
+#   environment                = var.environment
+#   kms_key_arn                = module.security_obs.kms_key_arn
+#   waf_rate_limit             = var.waf_rate_limit
+#   api_throttling_burst_limit = var.api_throttling_burst_limit
+#   api_throttling_rate_limit  = var.api_throttling_rate_limit
+#   cloudfront_price_class     = var.cloudfront_price_class
+#   reservar_lambda_invoke_arn = module.compute.reservar_lambda_invoke_arn
+#   reservar_lambda_name       = module.compute.reservar_lambda_name
+# }
 
-  # 300 s = reintento cada 5 minutos
-  visibility_timeout_seconds = 300
+# module "compute" {
+#   source = "./modules/compute"
+#
+#   name_prefix                         = local.name_prefix
+#   lambda_runtime                      = var.lambda_runtime
+#   private_app_subnet_ids              = module.network.private_app_subnet_ids
+#   lambda_sg_id                        = module.security_obs.lambda_sg_id
+#   kms_key_arn                         = module.security_obs.kms_key_arn
+#   log_retention_days                  = var.log_retention_days
+#   lambda_reservar_memory_mb           = var.lambda_reservar_memory_mb
+#   lambda_reservar_timeout             = var.lambda_reservar_timeout
+#   lambda_procesa_memory_mb            = var.lambda_procesa_memory_mb
+#   lambda_procesa_timeout              = var.lambda_procesa_timeout
+#   lambda_procesa_reserved_concurrency = var.lambda_procesa_reserved_concurrency
+#   lambda_notif_memory_mb              = var.lambda_notif_memory_mb
+#   lambda_notif_timeout                = var.lambda_notif_timeout
+# }
 
-  redrive_policy = jsonencode({
-    deadLetterTargetArn = aws_sqs_queue.correo_dlq.arn
-    maxReceiveCount     = 5
-  })
-}
+# =============================================================================
+# FASE 4 — Datos y Colas Asincronas (modules/async_data)
+# =============================================================================
 
-# ---------------------------------------------------------------
-# BASE DE DATOS: DynamoDB (CN3, CE11)
-# ---------------------------------------------------------------
-resource "aws_dynamodb_table" "reservas" {
-  name         = "${var.proyecto}-reservas"
-  billing_mode = "PAY_PER_REQUEST" # bajo demanda
-  hash_key     = "asiento_id"
-
-  attribute {
-    name = "asiento_id"
-    type = "S"
-  }
-
-  # Recuperacion a un punto en el tiempo 
-  point_in_time_recovery {
-    enabled = true
-  }
-
-  # Cifrado con llave KMS administrada por AWS (CN5)
-  server_side_encryption {
-    enabled = true
-  }
-}
-
-
-# ROLES IAM: uno por funcion, con minimo privilegio (CN6)
-
-data "aws_iam_policy_document" "lambda_assume" {
-  statement {
-    actions = ["sts:AssumeRole"]
-    principals {
-      type        = "Service"
-      identifiers = ["lambda.amazonaws.com"]
-    }
-  }
-}
-
-# --- Reserva: solo puede ENVIAR a la cola de ordenes ---
-resource "aws_iam_role" "reserva" {
-  name               = "${var.proyecto}-reserva-rol"
-  assume_role_policy = data.aws_iam_policy_document.lambda_assume.json
-}
-
-resource "aws_iam_role_policy_attachment" "reserva_logs" {
-  role       = aws_iam_role.reserva.name
-  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
-}
-
-resource "aws_iam_role_policy" "reserva" {
-  name = "enviar-ordenes"
-  role = aws_iam_role.reserva.id
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [
-      {
-        Effect   = "Allow"
-        Action   = ["sqs:SendMessage"]
-        Resource = aws_sqs_queue.ordenes.arn
-      },
-      {
-        Effect   = "Allow"
-        Action   = ["dynamodb:PutItem"]
-        Resource = aws_dynamodb_table.reservas.arn
-      }
-    ]
-  })
-}
-
-# --- Pago: lee ordenes y deja envios en la cola de correo ---
-resource "aws_iam_role" "pago" {
-  name               = "${var.proyecto}-pago-rol"
-  assume_role_policy = data.aws_iam_policy_document.lambda_assume.json
-}
-
-resource "aws_iam_role_policy_attachment" "pago_logs" {
-  role       = aws_iam_role.pago.name
-  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
-}
-
-resource "aws_iam_role_policy" "pago" {
-  name = "ordenes-y-correo"
-  role = aws_iam_role.pago.id
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [
-      {
-        Effect   = "Allow"
-        Action   = ["sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:GetQueueAttributes"]
-        Resource = aws_sqs_queue.ordenes.arn
-      },
-      {
-        Effect   = "Allow"
-        Action   = ["sqs:SendMessage"]
-        Resource = aws_sqs_queue.correo.arn
-      },
-      {
-        Effect   = "Allow"
-        Action   = ["dynamodb:UpdateItem"]
-        Resource = aws_dynamodb_table.reservas.arn
-      }
-    ]
-  })
-}
-
-# --- Correo: solo lee la cola de correo ---
-resource "aws_iam_role" "correo" {
-  name               = "${var.proyecto}-correo-rol"
-  assume_role_policy = data.aws_iam_policy_document.lambda_assume.json
-}
-
-resource "aws_iam_role_policy_attachment" "correo_logs" {
-  role       = aws_iam_role.correo.name
-  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
-}
-
-resource "aws_iam_role_policy" "correo" {
-  name = "leer-correo"
-  role = aws_iam_role.correo.id
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [{
-      Effect   = "Allow"
-      Action   = ["sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:GetQueueAttributes"]
-      Resource = aws_sqs_queue.correo.arn
-    }]
-  })
-}
-
-
-# FUNCIONES LAMBDA (calculo del proyecto)
-
-data "archive_file" "reserva" {
-  type        = "zip"
-  source_dir  = "${path.module}/lambdas/reserva"
-  output_path = "${path.module}/build/reserva.zip"
-}
-
-data "archive_file" "pago" {
-  type        = "zip"
-  source_dir  = "${path.module}/lambdas/pago"
-  output_path = "${path.module}/build/pago.zip"
-}
-
-data "archive_file" "correo" {
-  type        = "zip"
-  source_dir  = "${path.module}/lambdas/correo"
-  output_path = "${path.module}/build/correo.zip"
-}
-
-# --- Lambda Reserva: timeout de 3 s (CE3) ---
-resource "aws_lambda_function" "reserva" {
-  function_name    = "${var.proyecto}-reserva"
-  role             = aws_iam_role.reserva.arn
-  runtime          = "python3.12"
-  handler          = "index.handler"
-  filename         = data.archive_file.reserva.output_path
-  source_code_hash = data.archive_file.reserva.output_base64sha256
-  timeout          = 3
-  memory_size      = 256
-
-  environment {
-    variables = {
-      COLA_ORDENES_URL = aws_sqs_queue.ordenes.url
-      TABLA_RESERVAS   = aws_dynamodb_table.reservas.name
-    }
-  }
-}
-
-# --- Lambda Pago: timeout de 60 s (CE9) ---
-resource "aws_lambda_function" "pago" {
-  function_name    = "${var.proyecto}-pago"
-  role             = aws_iam_role.pago.arn
-  runtime          = "python3.12"
-  handler          = "index.handler"
-  filename         = data.archive_file.pago.output_path
-  source_code_hash = data.archive_file.pago.output_base64sha256
-  timeout          = 60
-  memory_size      = 256
-
-  environment {
-    variables = {
-      COLA_CORREO_URL = aws_sqs_queue.correo.url
-      TABLA_RESERVAS  = aws_dynamodb_table.reservas.name
-    }
-  }
-}
-
-# --- Lambda Correo ---
-resource "aws_lambda_function" "correo" {
-  function_name    = "${var.proyecto}-correo"
-  role             = aws_iam_role.correo.arn
-  runtime          = "python3.12"
-  handler          = "index.handler"
-  filename         = data.archive_file.correo.output_path
-  source_code_hash = data.archive_file.correo.output_base64sha256
-  timeout          = 30
-  memory_size      = 128
-}
-
-
-# DISPARADORES: la cola activa a la funcion 
-
-resource "aws_lambda_event_source_mapping" "ordenes_a_pago" {
-  event_source_arn = aws_sqs_queue.ordenes.arn
-  function_name    = aws_lambda_function.pago.arn
-  batch_size       = 1
-}
-
-resource "aws_lambda_event_source_mapping" "correo_a_correo" {
-  event_source_arn = aws_sqs_queue.correo.arn
-  function_name    = aws_lambda_function.correo.arn
-  batch_size       = 1
-}
-
-
-# Por ahora: 3 Lambdas, 4 colas SQS, DynamoDB.
-# Se agrega después: Redis, VPC, API Gateway, pasarela de pagos real.
+# module "async_data" {
+#   source = "./modules/async_data"
+#
+#   name_prefix              = local.name_prefix
+#   private_data_subnet_ids  = module.network.private_data_subnet_ids
+#   redis_sg_id              = module.security_obs.redis_sg_id
+#   kms_key_arn              = module.security_obs.kms_key_arn
+#   redis_node_type          = var.redis_node_type
+#   redis_engine_version     = var.redis_engine_version
+#   redis_num_cache_clusters = var.redis_num_cache_clusters
+#   sqs_max_receive_count    = var.sqs_max_receive_count
+#   ses_sender_email         = var.ses_sender_email
+# }

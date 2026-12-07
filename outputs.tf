@@ -1,22 +1,21 @@
-output "cola_ordenes_url" {
-  value = aws_sqs_queue.ordenes.url
+output "project_name" {
+  description = "Nombre del proyecto IaC"
+  value       = var.project_name
 }
 
-output "cola_correo_url" {
-  value = aws_sqs_queue.correo.url
+output "environment" {
+  description = "Entorno activo de despliegue"
+  value       = var.environment
 }
 
-output "lambda_reserva" {
-  value = aws_lambda_function.reserva.function_name
+output "aws_region" {
+  description = "Region AWS configurada"
+  value       = var.aws_region
 }
 
-output "lambda_pago" {
-  value = aws_lambda_function.pago.function_name
+output "name_prefix" {
+  description = "Prefijo estandar utilizado en el nombrado de recursos"
+  value       = local.name_prefix
 }
 
-output "lambda_correo" {
-  value = aws_lambda_function.correo.function_name
-}
-output "tabla_reservas" {
-  value = aws_dynamodb_table.reservas.name
-}
+# Los outputs de red, seguridad, edge, computo y datos se habilitaran en las Fases 2 a 4.
