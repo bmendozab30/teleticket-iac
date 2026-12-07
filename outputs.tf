@@ -78,4 +78,47 @@ output "dlq_alarm_arns" {
   }
 }
 
-# Los outputs de edge, computo y datos se habilitaran en las Fases 3 y 4.
+# -----------------------------------------------------------------------------
+# FASE 3 — Capa Edge (modules/edge) y Computo Serverless (modules/compute)
+# -----------------------------------------------------------------------------
+
+output "cloudfront_domain_name" {
+  description = "Dominio HTTPS de entrada en CloudFront"
+  value       = module.edge.cloudfront_domain_name
+}
+
+output "frontend_bucket_name" {
+  description = "Nombre del bucket S3 privado de frontend y sala de espera"
+  value       = module.edge.frontend_bucket_name
+}
+
+output "waf_web_acl_arn" {
+  description = "ARN del Web ACL de AWS WAFv2 (CLOUDFRONT)"
+  value       = module.edge.waf_web_acl_arn
+}
+
+output "api_gateway_invoke_url" {
+  description = "URL del stage activo en API Gateway REST"
+  value       = module.edge.api_gateway_invoke_url
+}
+
+output "cognito_user_pool_id" {
+  description = "ID del User Pool de Amazon Cognito (JWT)"
+  value       = module.edge.cognito_user_pool_id
+}
+
+output "cognito_user_pool_client_id" {
+  description = "ID del App Client de Amazon Cognito"
+  value       = module.edge.cognito_user_pool_client_id
+}
+
+output "lambda_function_names" {
+  description = "Nombres de las 3 funciones Lambda serverless"
+  value = {
+    reservar_compra = module.compute.reservar_lambda_name
+    procesa_compra  = module.compute.procesa_lambda_name
+    notificaciones  = module.compute.notificaciones_lambda_name
+  }
+}
+
+# Los outputs de datos y colas (modules/async_data) se habilitaran en la Fase 4.
