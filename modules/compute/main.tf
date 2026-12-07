@@ -160,3 +160,24 @@ resource "aws_lambda_function" "notificaciones" {
     Tier = "serverless-outside-vpc"
   }
 }
+
+# -----------------------------------------------------------------------------
+# Event Source Mappings (SQS FIFO Ordenes -> procesa-compra | SQS Notif -> notificaciones)
+# -----------------------------------------------------------------------------
+
+resource "aws_lambda_event_source_mapping" "ordenes_to_procesa" {
+  event_source_arn        = var.ordenes_queue_arn
+  function_name           = aws_lambda_function.procesa_compra.arn
+  batch_size              = 10
+  enabled                 = true
+  function_response_types = ["ReportBatchItemFailures"]
+}
+
+resource "aws_lambda_event_source_mapping" "notificaciones_to_notif" {
+  event_source_arn                   = var.notificaciones_queue_arn
+  function_name                      = aws_lambda_function.notificaciones.arn
+  batch_size                         = 10
+  maximum_batching_window_in_seconds = 5
+  enabled                            = true
+  function_response_types            = ["ReportBatchItemFailures"]
+}
