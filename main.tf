@@ -35,7 +35,28 @@ module "security_obs" {
 }
 
 # =============================================================================
-# FASE 3 — Capa Edge (modules/edge) y Computo Serverless (modules/compute)
+# FASE 4 — Datos y Colas Asincronas (modules/async_data)
+# =============================================================================
+
+module "async_data" {
+  source = "./modules/async_data"
+
+  name_prefix                      = local.name_prefix
+  environment                      = var.environment
+  private_data_subnet_ids          = module.network.private_data_subnet_ids
+  redis_sg_id                      = module.security_obs.redis_sg_id
+  kms_key_arn                      = module.security_obs.kms_key_arn
+  redis_node_type                  = var.redis_node_type
+  redis_engine_version             = var.redis_engine_version
+  redis_num_cache_clusters         = var.redis_num_cache_clusters
+  redis_automatic_failover_enabled = var.redis_automatic_failover_enabled
+  redis_multi_az_enabled           = var.redis_multi_az_enabled
+  sqs_max_receive_count            = var.sqs_max_receive_count
+  ses_sender_email                 = var.ses_sender_email
+}
+
+# =============================================================================
+# FASE 3 — Computo Serverless (modules/compute) y Capa Edge (modules/edge)
 # =============================================================================
 
 module "compute" {
@@ -62,6 +83,13 @@ module "compute" {
   lambda_notif_memory_mb               = var.lambda_notif_memory_mb
   lambda_notif_timeout                 = var.lambda_notif_timeout
   ses_sender_email                     = var.ses_sender_email
+  redis_endpoint                       = module.async_data.redis_primary_endpoint_address
+  ordenes_queue_url                    = module.async_data.ordenes_queue_url
+  ordenes_queue_arn                    = module.async_data.ordenes_queue_arn
+  notificaciones_queue_url             = module.async_data.notificaciones_queue_url
+  notificaciones_queue_arn             = module.async_data.notificaciones_queue_arn
+  dynamodb_table_name                  = module.async_data.dynamodb_table_name
+  plantillas_bucket_name               = module.async_data.plantillas_bucket_name
 }
 
 module "edge" {
@@ -79,21 +107,3 @@ module "edge" {
   reservar_lambda_invoke_arn = module.compute.reservar_lambda_invoke_arn
   reservar_lambda_name       = module.compute.reservar_lambda_name
 }
-
-# =============================================================================
-# FASE 4 — Datos y Colas Asincronas (modules/async_data)
-# =============================================================================
-
-# module "async_data" {
-#   source = "./modules/async_data"
-#
-#   name_prefix              = local.name_prefix
-#   private_data_subnet_ids  = module.network.private_data_subnet_ids
-#   redis_sg_id              = module.security_obs.redis_sg_id
-#   kms_key_arn              = module.security_obs.kms_key_arn
-#   redis_node_type          = var.redis_node_type
-#   redis_engine_version     = var.redis_engine_version
-#   redis_num_cache_clusters = var.redis_num_cache_clusters
-#   sqs_max_receive_count    = var.sqs_max_receive_count
-#   ses_sender_email         = var.ses_sender_email
-# }

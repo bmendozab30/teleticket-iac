@@ -207,9 +207,21 @@ variable "redis_num_cache_clusters" {
   default     = 2
 
   validation {
-    condition     = var.redis_num_cache_clusters >= 2 && var.redis_num_cache_clusters <= 6
-    error_message = "ElastiCache Redis Multi-AZ requiere entre 2 y 6 nodos (primario + replicas)."
+    condition     = var.redis_num_cache_clusters >= 1 && var.redis_num_cache_clusters <= 6
+    error_message = "ElastiCache Redis requiere entre 1 y 6 nodos."
   }
+}
+
+variable "redis_automatic_failover_enabled" {
+  description = "Habilita failover automatico en ElastiCache Redis (requiere al menos 2 nodos)"
+  type        = bool
+  default     = true
+}
+
+variable "redis_multi_az_enabled" {
+  description = "Habilita distribucion Multi-AZ en ElastiCache Redis (requiere automatic_failover_enabled = true)"
+  type        = bool
+  default     = true
 }
 
 variable "sqs_max_receive_count" {

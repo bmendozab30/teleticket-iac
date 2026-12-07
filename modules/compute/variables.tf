@@ -103,33 +103,38 @@ variable "ses_sender_email" {
   type        = string
 }
 
-# Variables opcionales que se conectaran con modules/async_data en Fase 4
+# Variables conectadas con modules/async_data (Fase 4)
 variable "redis_endpoint" {
-  description = "Endpoint primario TLS de ElastiCache Redis Multi-AZ (Fase 4)"
+  description = "Endpoint primario TLS de ElastiCache Redis Multi-AZ"
   type        = string
-  default     = ""
 }
 
 variable "ordenes_queue_url" {
-  description = "URL de la cola SQS FIFO de ordenes (Fase 4)"
+  description = "URL de la cola SQS FIFO de ordenes"
   type        = string
-  default     = ""
+}
+
+variable "ordenes_queue_arn" {
+  description = "ARN de la cola SQS FIFO de ordenes para Event Source Mapping"
+  type        = string
 }
 
 variable "notificaciones_queue_url" {
-  description = "URL de la cola SQS de notificaciones (Fase 4)"
+  description = "URL de la cola SQS de notificaciones"
   type        = string
-  default     = ""
+}
+
+variable "notificaciones_queue_arn" {
+  description = "ARN de la cola SQS de notificaciones para Event Source Mapping"
+  type        = string
 }
 
 variable "dynamodb_table_name" {
-  description = "Nombre de la tabla DynamoDB de ordenes (Fase 4)"
+  description = "Nombre de la tabla DynamoDB de ordenes"
   type        = string
-  default     = ""
 }
 
 variable "plantillas_bucket_name" {
-  description = "Nombre del bucket S3 privado de plantillas HTML (Fase 4)"
+  description = "Nombre del bucket S3 privado de plantillas HTML"
   type        = string
-  default     = ""
 }

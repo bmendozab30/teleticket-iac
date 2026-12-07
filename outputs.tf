@@ -121,4 +121,41 @@ output "lambda_function_names" {
   }
 }
 
-# Los outputs de datos y colas (modules/async_data) se habilitaran en la Fase 4.
+# -----------------------------------------------------------------------------
+# FASE 4 — Datos y Colas Asincronas (modules/async_data)
+# -----------------------------------------------------------------------------
+
+output "redis_primary_endpoint" {
+  description = "Endpoint primario TLS de ElastiCache Redis Multi-AZ"
+  value       = module.async_data.redis_primary_endpoint_address
+}
+
+output "redis_reader_endpoint" {
+  description = "Endpoint de lectura TLS de ElastiCache Redis Multi-AZ"
+  value       = module.async_data.redis_reader_endpoint_address
+}
+
+output "sqs_queue_urls" {
+  description = "URLs de las colas SQS principales y Dead-Letter Queues"
+  value = {
+    ordenes_fifo       = module.async_data.ordenes_queue_url
+    ordenes_dlq        = module.async_data.ordenes_dlq_url
+    notificaciones     = module.async_data.notificaciones_queue_url
+    notificaciones_dlq = module.async_data.notificaciones_dlq_url
+  }
+}
+
+output "dynamodb_table_name" {
+  description = "Nombre de la tabla DynamoDB On-Demand de ordenes confirmadas"
+  value       = module.async_data.dynamodb_table_name
+}
+
+output "plantillas_bucket_name" {
+  description = "Nombre del bucket S3 privado de plantillas HTML"
+  value       = module.async_data.plantillas_bucket_name
+}
+
+output "ses_sender_identity_arn" {
+  description = "ARN de la identidad de correo en Amazon SES"
+  value       = module.async_data.ses_sender_identity_arn
+}

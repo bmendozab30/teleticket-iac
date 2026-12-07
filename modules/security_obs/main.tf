@@ -467,7 +467,7 @@ resource "aws_security_group" "lambda" {
 }
 
 resource "aws_security_group" "redis" {
-  # checkov:skip=CKV2_AWS_5:Se adjunta a ElastiCache Redis Multi-AZ en Fase 4 (modules/async_data)
+  # checkov:skip=CKV2_AWS_5:Adjunto a ElastiCache Redis Multi-AZ en modules/async_data
   name                   = "${var.name_prefix}-sg-redis"
   description            = "Security Group para ElastiCache Redis Multi-AZ en subredes privadas de datos"
   vpc_id                 = var.vpc_id
