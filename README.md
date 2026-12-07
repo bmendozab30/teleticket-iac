@@ -1,4 +1,4 @@
-# Teleticket IaC — Arquitectura 100% Serverless en AWS con Terraform
+# Teleticket IaC
 
 Infraestructura como Código (IaC) diseñada con **Terraform >= 1.6** y **AWS Provider ~> 5.0** en la región **`us-east-1` (N. Virginia)** para soportar ventas masivas de entradas tipo Teleticket: costo mínimo en tráfico valle (1,500–2,500 usuarios) y escalado elástico sin sobreventa durante picos de preventa (50,000+ usuarios concurrentes).
 
