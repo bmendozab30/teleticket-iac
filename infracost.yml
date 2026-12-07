@@ -1,0 +1,11 @@
+version: 0.1
+
+projects:
+  - path: .
+    name: teleticket-iac-dev
+    terraform_var_files:
+      - env/dev.tfvars
+  - path: .
+    name: teleticket-iac-prod
+    terraform_var_files:
+      - env/prod.tfvars
