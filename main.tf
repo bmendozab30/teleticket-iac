@@ -38,37 +38,47 @@ module "security_obs" {
 # FASE 3 — Capa Edge (modules/edge) y Computo Serverless (modules/compute)
 # =============================================================================
 
-# module "edge" {
-#   source = "./modules/edge"
-#
-#   name_prefix                = local.name_prefix
-#   environment                = var.environment
-#   kms_key_arn                = module.security_obs.kms_key_arn
-#   waf_rate_limit             = var.waf_rate_limit
-#   api_throttling_burst_limit = var.api_throttling_burst_limit
-#   api_throttling_rate_limit  = var.api_throttling_rate_limit
-#   cloudfront_price_class     = var.cloudfront_price_class
-#   reservar_lambda_invoke_arn = module.compute.reservar_lambda_invoke_arn
-#   reservar_lambda_name       = module.compute.reservar_lambda_name
-# }
+module "compute" {
+  source = "./modules/compute"
 
-# module "compute" {
-#   source = "./modules/compute"
-#
-#   name_prefix                         = local.name_prefix
-#   lambda_runtime                      = var.lambda_runtime
-#   private_app_subnet_ids              = module.network.private_app_subnet_ids
-#   lambda_sg_id                        = module.security_obs.lambda_sg_id
-#   kms_key_arn                         = module.security_obs.kms_key_arn
-#   log_retention_days                  = var.log_retention_days
-#   lambda_reservar_memory_mb           = var.lambda_reservar_memory_mb
-#   lambda_reservar_timeout             = var.lambda_reservar_timeout
-#   lambda_procesa_memory_mb            = var.lambda_procesa_memory_mb
-#   lambda_procesa_timeout              = var.lambda_procesa_timeout
-#   lambda_procesa_reserved_concurrency = var.lambda_procesa_reserved_concurrency
-#   lambda_notif_memory_mb              = var.lambda_notif_memory_mb
-#   lambda_notif_timeout                = var.lambda_notif_timeout
-# }
+  name_prefix                          = local.name_prefix
+  environment                          = var.environment
+  lambda_runtime                       = var.lambda_runtime
+  private_app_subnet_ids               = module.network.private_app_subnet_ids
+  lambda_sg_id                         = module.security_obs.lambda_sg_id
+  kms_key_arn                          = module.security_obs.kms_key_arn
+  lambda_reservar_role_arn             = module.security_obs.lambda_reservar_role_arn
+  lambda_procesa_role_arn              = module.security_obs.lambda_procesa_role_arn
+  lambda_notificaciones_role_arn       = module.security_obs.lambda_notificaciones_role_arn
+  lambda_reservar_log_group_name       = module.security_obs.lambda_reservar_log_group_name
+  lambda_procesa_log_group_name        = module.security_obs.lambda_procesa_log_group_name
+  lambda_notificaciones_log_group_name = module.security_obs.lambda_notificaciones_log_group_name
+  payment_gateway_secret_arn           = module.security_obs.payment_gateway_secret_arn
+  lambda_reservar_memory_mb            = var.lambda_reservar_memory_mb
+  lambda_reservar_timeout              = var.lambda_reservar_timeout
+  lambda_procesa_memory_mb             = var.lambda_procesa_memory_mb
+  lambda_procesa_timeout               = var.lambda_procesa_timeout
+  lambda_procesa_reserved_concurrency  = var.lambda_procesa_reserved_concurrency
+  lambda_notif_memory_mb               = var.lambda_notif_memory_mb
+  lambda_notif_timeout                 = var.lambda_notif_timeout
+  ses_sender_email                     = var.ses_sender_email
+}
+
+module "edge" {
+  source = "./modules/edge"
+
+  name_prefix                = local.name_prefix
+  environment                = var.environment
+  kms_key_arn                = module.security_obs.kms_key_arn
+  log_retention_days         = var.log_retention_days
+  api_gateway_log_group_arn  = module.security_obs.api_gateway_log_group_arn
+  waf_rate_limit             = var.waf_rate_limit
+  api_throttling_burst_limit = var.api_throttling_burst_limit
+  api_throttling_rate_limit  = var.api_throttling_rate_limit
+  cloudfront_price_class     = var.cloudfront_price_class
+  reservar_lambda_invoke_arn = module.compute.reservar_lambda_invoke_arn
+  reservar_lambda_name       = module.compute.reservar_lambda_name
+}
 
 # =============================================================================
 # FASE 4 — Datos y Colas Asincronas (modules/async_data)

@@ -66,6 +66,7 @@ resource "aws_kms_key" "main" {
             "elasticache.amazonaws.com",
             "secretsmanager.amazonaws.com",
             "sns.amazonaws.com",
+            "cloudfront.amazonaws.com",
           ]
         }
         Action = [
@@ -454,7 +455,7 @@ resource "aws_iam_role_policy" "lambda_notificaciones" {
 # -----------------------------------------------------------------------------
 
 resource "aws_security_group" "lambda" {
-  # checkov:skip=CKV2_AWS_5:Se adjunta a las funciones Lambda privadas en Fase 3 (modules/compute)
+  # checkov:skip=CKV2_AWS_5:Adjunto a las funciones Lambda privadas en modules/compute
   name                   = "${var.name_prefix}-sg-lambda"
   description            = "Security Group para Lambdas transaccionales en subredes privadas de aplicacion"
   vpc_id                 = var.vpc_id
