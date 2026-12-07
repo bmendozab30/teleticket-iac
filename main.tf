@@ -6,31 +6,33 @@ locals {
 # FASE 2 — Red (modules/network) y Seguridad / Observabilidad (modules/security_obs)
 # =============================================================================
 
-# module "network" {
-#   source = "./modules/network"
-#
-#   name_prefix               = local.name_prefix
-#   vpc_cidr                  = var.vpc_cidr
-#   availability_zones        = var.availability_zones
-#   public_subnet_cidrs       = var.public_subnet_cidrs
-#   private_app_subnet_cidrs  = var.private_app_subnet_cidrs
-#   private_data_subnet_cidrs = var.private_data_subnet_cidrs
-#   single_nat_gateway        = var.single_nat_gateway
-#   endpoints_sg_id           = module.security_obs.endpoints_sg_id
-#   flow_logs_kms_key_arn     = module.security_obs.kms_key_arn
-#   log_retention_days        = var.log_retention_days
-# }
+module "network" {
+  source = "./modules/network"
 
-# module "security_obs" {
-#   source = "./modules/security_obs"
-#
-#   name_prefix                 = local.name_prefix
-#   vpc_id                      = module.network.vpc_id
-#   vpc_cidr                    = var.vpc_cidr
-#   kms_deletion_window_in_days = var.kms_deletion_window_in_days
-#   log_retention_days          = var.log_retention_days
-#   payment_gateway_name        = var.payment_gateway_name
-# }
+  name_prefix               = local.name_prefix
+  aws_region                = var.aws_region
+  vpc_cidr                  = var.vpc_cidr
+  availability_zones        = var.availability_zones
+  public_subnet_cidrs       = var.public_subnet_cidrs
+  private_app_subnet_cidrs  = var.private_app_subnet_cidrs
+  private_data_subnet_cidrs = var.private_data_subnet_cidrs
+  single_nat_gateway        = var.single_nat_gateway
+  endpoints_sg_id           = module.security_obs.endpoints_sg_id
+  flow_logs_kms_key_arn     = module.security_obs.kms_key_arn
+  log_retention_days        = var.log_retention_days
+}
+
+module "security_obs" {
+  source = "./modules/security_obs"
+
+  name_prefix                 = local.name_prefix
+  environment                 = var.environment
+  vpc_id                      = module.network.vpc_id
+  vpc_cidr                    = var.vpc_cidr
+  kms_deletion_window_in_days = var.kms_deletion_window_in_days
+  log_retention_days          = var.log_retention_days
+  payment_gateway_name        = var.payment_gateway_name
+}
 
 # =============================================================================
 # FASE 3 — Capa Edge (modules/edge) y Computo Serverless (modules/compute)
